@@ -7,8 +7,7 @@ name: update-rehearsal
 # that it downloads, installs on quit, starts as v4 with the v3 settings, and
 # that putting v3 back keeps the machine on v3.
 #
-# Windows was rehearsed by hand on otto (2026-12-01). CrossOver 3 does not
-# start on graphite (LAC-5957), so the Mac half runs here.
+# Windows was rehearsed by hand on otto (2026-12-01). The Mac half runs here.
 
 on:
   workflow_dispatch:
@@ -66,8 +65,9 @@ jobs:
           c = json.load(open(f))
           c['crosshair'].update(color='#ff2d6f', size=95, opacity=60)
           c['hidden']['updateChannel'] = 'v4'
-          # Hosted Macs have no real GPU: with it on, v3's window never reports ready
-          c['app']['gpu'] = []
+          # Same as clicking "Skip for Now" on the first-run accessibility prompt.
+          # Nobody is here to click it, and v3 waits on it before opening its window.
+          c['hidden']['accessibilitySkipped'] = True
           json.dump(c, open(f, 'w'), indent=2)
           PY
 
