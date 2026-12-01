@@ -66,6 +66,8 @@ jobs:
           c = json.load(open(f))
           c['crosshair'].update(color='#ff2d6f', size=95, opacity=60)
           c['hidden']['updateChannel'] = 'v4'
+          # Hosted Macs have no real GPU: with it on, v3's window never reports ready
+          c['app']['gpu'] = []
           json.dump(c, open(f, 'w'), indent=2)
           PY
 
