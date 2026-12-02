@@ -12,7 +12,7 @@ shows 3.7. See "Blocker" below. The ~5 min is the upload once there is a cut to 
 
 | Slot | File |
 |------|------|
-| Trailer video | `docs/video/crossover-promo-16x9.mp4` |
+| Trailer video | `docs/video/crossover-promo-16x9-store.mp4` (25.5s, stats card cut. Do NOT upload the uncut `crossover-promo-16x9.mp4`: 4.8 stars vs live 3.7, "217K users", "Open source") |
 | Trailer thumbnail | `docs/video/crossover-store-trailer-poster.png` |
 
 **Use exactly those two.** The sibling files are traps:
