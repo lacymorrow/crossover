@@ -83,13 +83,17 @@ jobs:
           screencapture -x v3-before.png || true
           grep -E "CrossOver 3|Found version|Downloading update|has been downloaded|not offering|is not available" "$LOG" || true
           grep -q "has been downloaded" "$LOG" || { echo "::error::CrossOver $FROM did not download v4 on ${{ matrix.name }}"; tail -40 "$LOG"; exit 1; }
-          # Squirrel copies the download before it is ready to install
-          for _ in $(seq 1 60); do
-            ls "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt"/update.*/*.app > /dev/null 2>&1 && break
+          # Squirrel unpacks and checks the download before it can install on quit.
+          # It writes ShipItState.plist when that is done; quitting sooner just
+          # leaves the install for a later launch, which is not what we test here.
+          SHIPIT="$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt"
+          for _ in $(seq 1 90); do
+            [[ -f "$SHIPIT/ShipItState.plist" ]] && break
             sleep 5
           done
-          ls "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt" || true
-          sleep 10
+          ls -la "$SHIPIT" || true
+          [[ -f "$SHIPIT/ShipItState.plist" ]] || echo "::warning::Squirrel never reported the update ready on ${{ matrix.name }}"
+          sleep 5
 
       - name: Quitting installs CrossOver 4
         run: |
@@ -102,6 +106,7 @@ jobs:
           done
           echo "installed: $V"
           tail -15 "$LOG" || true
+          ls -la "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt" 2>/dev/null || true
           cat "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt/ShipIt_stderr.log" 2>/dev/null | tail -20 || true
           [[ "$V" == 4.* ]] || { echo "::error::v4 was not installed on quit on ${{ matrix.name }} (still $V)"; exit 1; }
           echo "V4=$V" >> "$GITHUB_ENV"
@@ -134,6 +139,9 @@ jobs:
           set -uo pipefail
           pkill -TERM -x CrossOver || true
           for _ in $(seq 1 15); do pgrep -x CrossOver > /dev/null || break; sleep 1; done
+          # A v4 still running would be brought forward by `open` instead of v3 starting
+          pkill -KILL -x CrossOver || true
+          for _ in $(seq 1 10); do pgrep -x CrossOver > /dev/null || break; sleep 1; done
           rm -rf "$APP"
           ditto -xk "CrossOver-$FROM-universal.zip" /Applications/
           : > "$LOG"
