@@ -1,0 +1,169 @@
+name: update-rehearsal
+
+# Rehearses the CrossOver 3 to CrossOver 4 update on real Macs without
+# publishing anything. A clean CrossOver 3 is installed in /Applications,
+# given custom settings and opted into pre-releases (hidden.updateChannel),
+# so it finds the newest v4 pre-release in the real feed. The job then checks
+# that it downloads, installs on quit, starts as v4 with the v3 settings, and
+# that putting v3 back keeps the machine on v3.
+#
+# Windows was rehearsed by hand on otto (2026-12-01). The Mac half runs here.
+
+on:
+  workflow_dispatch:
+    inputs:
+      from:
+        description: 'CrossOver 3 version to start from'
+        required: true
+        default: '3.4.11'
+  pull_request:
+    paths:
+      - '.github/workflows/update-rehearsal.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  mac:
+    name: v3 to v4 (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Apple silicon Mac
+            os: macos-latest
+          - name: Intel Mac
+            os: macos-15-intel
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      FROM: ${{ inputs.from || '3.4.11' }}
+      APP: /Applications/CrossOver.app
+    steps:
+      - name: Install CrossOver 3 and give it custom settings
+        run: |
+          set -euo pipefail
+          echo "LOG=$HOME/Library/Logs/CrossOver/main.log" >> "$GITHUB_ENV"
+          echo "UD=$HOME/Library/Application Support/CrossOver" >> "$GITHUB_ENV"
+          LOG="$HOME/Library/Logs/CrossOver/main.log"; UD="$HOME/Library/Application Support/CrossOver"
+          sw_vers -productVersion; uname -m
+          gh release download "v$FROM" --repo "$GITHUB_REPOSITORY" -p "CrossOver-$FROM-universal.zip"
+          ditto -xk "CrossOver-$FROM-universal.zip" /Applications/
+          spctl -a -vv "$APP"
+          # First run writes preferences.json
+          open "$APP"
+          for _ in $(seq 1 30); do [[ -f "$UD/preferences.json" ]] && break; sleep 2; done
+          sleep 5
+          pkill -TERM -x CrossOver || true
+          for _ in $(seq 1 15); do pgrep -x CrossOver > /dev/null || break; sleep 1; done
+          cat "$LOG" 2>/dev/null | tail -20 || true
+          [[ -f "$UD/preferences.json" ]] || { echo "::error::CrossOver $FROM never wrote its settings on ${{ matrix.name }}"; exit 1; }
+          python3 - <<'PY'
+          import json, os
+          f = os.path.expanduser('~/Library/Application Support/CrossOver/preferences.json')
+          c = json.load(open(f))
+          c['crosshair'].update(color='#ff2d6f', size=95, opacity=60)
+          c['hidden']['updateChannel'] = 'v4'
+          # Same as clicking "Skip for Now" on the first-run accessibility prompt.
+          # Nobody is here to click it, and v3 waits on it before opening its window.
+          c['hidden']['accessibilitySkipped'] = True
+          json.dump(c, open(f, 'w'), indent=2)
+          PY
+
+      - name: CrossOver 3 finds and downloads CrossOver 4
+        run: |
+          set -uo pipefail
+          : > "$LOG"
+          open "$APP"
+          for _ in $(seq 1 90); do
+            grep -qE "has been downloaded|not offering|is not available" "$LOG" && break
+            sleep 5
+          done
+          screencapture -x v3-before.png || true
+          grep -E "CrossOver 3|Found version|Downloading update|has been downloaded|not offering|is not available" "$LOG" || true
+          grep -q "has been downloaded" "$LOG" || { echo "::error::CrossOver $FROM did not download v4 on ${{ matrix.name }}"; tail -40 "$LOG"; exit 1; }
+          # Squirrel unpacks and checks the download before it can install on quit.
+          # It writes ShipItState.plist when that is done; quitting sooner just
+          # leaves the install for a later launch, which is not what we test here.
+          SHIPIT="$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt"
+          for _ in $(seq 1 90); do
+            [[ -f "$SHIPIT/ShipItState.plist" ]] && break
+            sleep 5
+          done
+          ls -la "$SHIPIT" || true
+          [[ -f "$SHIPIT/ShipItState.plist" ]] || echo "::warning::Squirrel never reported the update ready on ${{ matrix.name }}"
+          sleep 5
+
+      - name: Quitting installs CrossOver 4
+        run: |
+          set -uo pipefail
+          pkill -TERM -x CrossOver
+          for _ in $(seq 1 60); do
+            V="$(defaults read "$APP/Contents/Info" CFBundleShortVersionString 2>/dev/null || true)"
+            [[ "$V" == 4.* ]] && break
+            sleep 5
+          done
+          echo "installed: $V"
+          tail -15 "$LOG" || true
+          ls -la "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt" 2>/dev/null || true
+          cat "$HOME/Library/Caches/com.lacymorrow.crossover.ShipIt/ShipIt_stderr.log" 2>/dev/null | tail -20 || true
+          [[ "$V" == 4.* ]] || { echo "::error::v4 was not installed on quit on ${{ matrix.name }} (still $V)"; exit 1; }
+          echo "V4=$V" >> "$GITHUB_ENV"
+          spctl -a -vv "$APP"
+
+      - name: CrossOver 4 starts with the CrossOver 3 settings
+        run: |
+          set -uo pipefail
+          pkill -x CrossOver || true; sleep 2
+          : > "$LOG"
+          open "$APP"
+          for _ in $(seq 1 30); do grep -qF "CrossOver $V4" "$LOG" && break; sleep 2; done
+          sleep 8
+          screencapture -x v4-after.png || true
+          grep -vE "^\s+at " "$LOG" | head -60
+          grep -qF "CrossOver $V4" "$LOG" || { echo "::error::CrossOver $V4 never reached startup after the update"; exit 1; }
+          if grep -E "Uncaught Exception|JavaScript error occurred|App threw an error" "$LOG"; then echo "::error::v4 threw at startup after the update"; exit 1; fi
+          grep -q "Imported CrossOver v3 settings" "$LOG" || { echo "::error::v4 did not import the v3 settings"; exit 1; }
+          python3 - <<'PY'
+          import json, os, sys
+          c = json.load(open(os.path.expanduser('~/Library/Application Support/CrossOver/config.json')))
+          w = [v for k, v in c['windows'].items() if k != 'settings'][0]
+          got = (w.get('reticleColor'), w.get('crosshairSize'), w.get('crosshairOpacity'))
+          print('imported colour, size, opacity:', got)
+          sys.exit(0 if got == ('#ff2d6f', 95, 60) else 1)
+          PY
+
+      - name: Putting CrossOver 3 back keeps the Mac on CrossOver 3
+        run: |
+          set -uo pipefail
+          pkill -TERM -x CrossOver || true
+          for _ in $(seq 1 15); do pgrep -x CrossOver > /dev/null || break; sleep 1; done
+          # A v4 still running would be brought forward by `open` instead of v3 starting
+          pkill -KILL -x CrossOver || true
+          for _ in $(seq 1 10); do pgrep -x CrossOver > /dev/null || break; sleep 1; done
+          rm -rf "$APP"
+          ditto -xk "CrossOver-$FROM-universal.zip" /Applications/
+          : > "$LOG"
+          open "$APP"
+          for _ in $(seq 1 30); do grep -qE "not offering|has been downloaded" "$LOG" && break; sleep 3; done
+          grep -E "CrossOver 3|Found version|not offering|has been downloaded" "$LOG" || true
+          grep -q "came back from v4" "$LOG" || { echo "::error::v3 did not refuse v4 after coming back"; tail -30 "$LOG"; exit 1; }
+          python3 - <<'PY'
+          import json, os, sys
+          c = json.load(open(os.path.expanduser('~/Library/Application Support/CrossOver/preferences.json')))['crosshair']
+          print('v3 settings after coming back:', c['color'], c['size'], c['opacity'])
+          sys.exit(0 if (c['color'], c['size'], c['opacity']) == ('#ff2d6f', 95, 60) else 1)
+          PY
+          pkill -x CrossOver || true
+
+      - name: Keep the evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: update-rehearsal-${{ matrix.os }}
+          path: |
+            v3-before.png
+            v4-after.png
+            ~/Library/Logs/CrossOver/main.log
+          if-no-files-found: ignore
