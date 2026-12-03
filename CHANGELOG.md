@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.4.13] - 2026-12-03
+
+### Fixed
+
+- Hide Crosshair works again, from the shortcut, the tray menu and hide on keypress. In 3.4.12 the crosshair stayed on screen.
+
 ## [3.4.12] - 2026-11-20
 
 ### Changed
