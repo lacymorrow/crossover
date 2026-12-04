@@ -220,8 +220,36 @@ const followMouse = async () => {
 
 	}
 
-	const { width, height } = windows.win.getBounds()
+	const { width, height, x: originX, y: originY } = windows.win.getBounds()
 	log.info( 'Setting: Mouse Follow' )
+
+	// Duplicates are crosshairs too, so Follow Mouse has to move them as well
+	// (#564). Position is the one property that must NOT be made identical,
+	// though: appearance fan-out (#536, #539, #560) writes the same value to
+	// every window, but stacking every crosshair on the cursor would cancel the
+	// reason someone made duplicates. So the main crosshair goes on the cursor
+	// and the duplicates travel with it, keeping the spread they already have.
+	//
+	// The offsets are measured, not derived from `index * SHADOW_WINDOW_OFFSET`.
+	// That constant is only the position a duplicate is *born* at: the arrow-key
+	// actions move one window at a time (windows.moveWindow targets
+	// getActiveWindow()), so a user arranges duplicates wherever they want, and
+	// computing the offsets would snap that arrangement onto a synthetic 40px
+	// diagonal - a worse bug than the one being fixed.
+	//
+	// Measuring once here is enough, and keeps the hot path free of getBounds:
+	// duplicates can only be created or closed while unlocked
+	// (crossover.initShadowWindow returns early when locked, and lockWindow
+	// clears `closable`), and locking is what registers this listener, so the
+	// set cannot change under it.
+	const offsets = []
+	for ( const shadow of windows.shadowWindows ) {
+
+		const bounds = shadow.getBounds()
+
+		offsets.push( { shadow, dx: bounds.x - originX, dy: bounds.y - originY } )
+
+	}
 
 	const listener = event => {
 
@@ -231,10 +259,23 @@ const followMouse = async () => {
 
 		}
 
-		windows.win.setBounds( {
-			x: event.x - Math.round( width / 2 ),
-			y: event.y - Math.round( height / 2 ),
-		} )
+		const x = event.x - Math.round( width / 2 )
+		const y = event.y - Math.round( height / 2 )
+
+		windows.win.setBounds( { x, y } )
+
+		for ( const { shadow, dx, dy } of offsets ) {
+
+			// A quit in flight can destroy a duplicate while events are still
+			// arriving; setBounds on a destroyed window throws from inside the
+			// hook callback.
+			if ( !shadow.isDestroyed() ) {
+
+				shadow.setBounds( { x: x + dx, y: y + dy } )
+
+			}
+
+		}
 
 	}
 
