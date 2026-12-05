@@ -85,6 +85,11 @@ Nothing is published and no other install is affected.
   shows even while `announcement.json` is off. "Update now", "Later" and
   "Never update" are the real buttons. Needs 3.4.14 or newer.
 
+The v4 pre-release has to be the newest release in the repo. An install that
+allows pre-releases is offered whatever was published last, so after any v3
+release, publish a fresh v4 pre-release (`release-v4`, `release_type:
+prerelease`) before rehearsing. Found 2026-12-05: 3.4.13 hid 4.0.0-beta.11.
+
 ## Rollback
 
 - **Settings survive.** v4 keeps its settings in `<userData>/config.json`. It only reads v3's `preferences.json` (`xover/src/main/import-v3.ts`) and never writes it. Both apps share userData, so going back to v3 finds the old settings exactly as they were.
