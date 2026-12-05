@@ -21,6 +21,18 @@ const MESSAGES = {
 	opened: 'The CrossOver 4 download page is open.',
 }
 
+/*
+	QA channels, set by hand as hidden.updateChannel in preferences.json. Both
+	let a v3 install see a v4 pre-release in the real feed, so nothing has to be
+	published to rehearse the update.
+	'v4'          the background update, as for an install inside the rollout
+	'v4-announce' the announcement and its button, as for an install outside it:
+	              nothing downloads in the background, and the announcement
+	              shows even while announcement.json is off for everyone else
+*/
+const ANNOUNCEMENT_TEST_CHANNEL = 'v4-announce'
+const TEST_CHANNELS = new Set( [ 'v4', ANNOUNCEMENT_TEST_CHANNEL ] )
+
 // Null or unparseable staging means "everyone"; only an explicit 0 stops a click
 const bypassStaging = updater => {
 
@@ -145,4 +157,4 @@ const shouldDownload = ( { version, support, rolledBack, declined } ) => {
 
 }
 
-module.exports = { MESSAGES, bypassStaging, download, resetForTests, shouldDownload, updateToV4 }
+module.exports = { ANNOUNCEMENT_TEST_CHANNEL, MESSAGES, TEST_CHANNELS, bypassStaging, download, resetForTests, shouldDownload, updateToV4 }

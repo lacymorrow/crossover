@@ -149,3 +149,10 @@ test( 'pinned electron-updater still routes staging through this.isStagingMatch'
 	assert.match( source, /lt\)\(currentOSVersion, minimumSystemVersion\)/ )
 
 } )
+
+test( 'the announcement test channel is one of the pre-release channels', () => {
+
+	assert.equal( v4Update.ANNOUNCEMENT_TEST_CHANNEL, 'v4-announce' )
+	assert.deepEqual( [ ...v4Update.TEST_CHANNELS ], [ 'v4', 'v4-announce' ] )
+
+} )
