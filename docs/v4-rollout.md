@@ -71,6 +71,20 @@ v3 never installs updates on Linux. When electron-updater reports one, v3 shows 
 | Snap (`crossover`, stable 3.4.9) | any | Nothing: electron-updater is off inside snaps, and 3.4.10 hides the announcement. `release-v4.yml` builds no snap. If v4 ever goes to the same snap name, every snap user moves at once unless it uses `snapcraft release --progressive` |
 | Flatpak | | None published. 3.4.10 treats one as unsupported |
 
+## Rehearsing without publishing
+
+Set `hidden.updateChannel` by hand in a v3 install's `preferences.json`. Either
+value lets that one install see the newest v4 pre-release in the real feed.
+Nothing is published and no other install is affected.
+
+- `"v4"` rehearses the background update, as for an install inside the staged
+  rollout: v4 downloads by itself and installs on quit. On Macs this runs as
+  the `update-rehearsal` workflow.
+- `"v4-announce"` rehearses the announcement, as for an install outside the
+  rollout: nothing downloads in the background, and the announcement window
+  shows even while `announcement.json` is off. "Update now", "Later" and
+  "Never update" are the real buttons. Needs 3.4.14 or newer.
+
 ## Rollback
 
 - **Settings survive.** v4 keeps its settings in `<userData>/config.json`. It only reads v3's `preferences.json` (`xover/src/main/import-v3.ts`) and never writes it. Both apps share userData, so going back to v3 finds the old settings exactly as they were.

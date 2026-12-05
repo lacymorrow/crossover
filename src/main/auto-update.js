@@ -62,18 +62,41 @@ const onUpdateAvailable = info => {
 
 		}
 
+		// QA: this channel stands in for an install outside the staged rollout,
+		// so the announcement's button is the only way to v4 (docs/v4-rollout.md)
+		if ( isV4 && preferences.value( 'hidden.updateChannel' ) === v4Update.ANNOUNCEMENT_TEST_CHANNEL ) {
+
+			log.info( 'Update: leaving v4 to the announcement (test channel)' )
+
+			return
+
+		}
+
 		// autoDownload is off (see update()); decide here
-		if ( !is.linux && v4Update.shouldDownload( { version: info?.version, ...policy } ) ) {
+		const downloading = !is.linux && v4Update.shouldDownload( { version: info?.version, ...policy } )
+
+		if ( downloading ) {
 
 			v4Update.download( autoUpdater ).catch( error => log.error( error ) )
 
 		}
 
-		sound.play( 'UPDATE' )
+		// A v4 this install can't take in place (portable, macOS outside
+		// /Applications) is the announcement's to offer. No icon, no sound.
+		if ( isV4 && !downloading && !is.linux ) {
+
+			log.info( 'Update: v4 found, not installable in place', policy.support.reason )
+
+			return
+
+		}
+
 		windows.win?.webContents.send( 'set_info_icon', 'info' )
 
 		if ( is.linux ) {
 
+			// The only case with something to answer right now, so the only sound
+			sound.play( 'UPDATE' )
 			dialog.openUpdateDialog( () => {
 
 				// AutoUpdater.downloadUpdate()
@@ -135,7 +158,7 @@ const update = () => {
 			autoUpdater.autoDownload = false
 
 			// Opted into CrossOver 4 from the banner; v4 ships as a GitHub pre-release
-			if ( preferences.value( 'hidden.updateChannel' ) === 'v4' ) {
+			if ( v4Update.TEST_CHANNELS.has( preferences.value( 'hidden.updateChannel' ) ) ) {
 
 				autoUpdater.allowPrerelease = true
 

@@ -44,7 +44,7 @@ const { __renderer } = require( './paths.js' )
 const windows = require( './windows' )
 const { actionFor, placeBeside, shouldShow } = require( './announcement-logic' )
 const { hasRunV4, v4Support } = require( './v4-support' )
-const { updateToV4 } = require( './v4-update' )
+const { ANNOUNCEMENT_TEST_CHANNEL, updateToV4 } = require( './v4-update' )
 
 const FOUR_HOURS = 1000 * 60 * 60 * 4
 const SNOOZE_MS = 1000 * 60 * 60 * 24 * 30
@@ -304,7 +304,12 @@ const refresh = async () => {
 
 	try {
 
-		current = sanitize( await fetchJson( ANNOUNCEMENT_URL ) )
+		const data = await fetchJson( ANNOUNCEMENT_URL )
+
+		// QA: the test channel sees the real announcement before it is switched on
+		const testing = preferences.value( 'hidden.updateChannel' ) === ANNOUNCEMENT_TEST_CHANNEL
+
+		current = sanitize( testing && data ? { ...data, enabled: true } : data )
 
 	} catch ( error ) {
 
