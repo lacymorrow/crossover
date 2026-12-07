@@ -367,7 +367,14 @@ test.describe( 'Crosshair actions reach duplicate crosshairs', () => {
 				notify: accessibility.showAccessibilityDisabledNotification,
 			}
 
+			// One grant answers every pending request, as the real prompt does:
+			// the user clicks once and every waiter sees permission.
 			let grant
+			const granted = new Promise( resolve => {
+
+				grant = resolve
+
+			} )
 			let requests = 0
 			let notifications = 0
 			accessibility.checkAccessibilityPermissions = () => false
@@ -375,11 +382,7 @@ test.describe( 'Crosshair actions reach duplicate crosshairs', () => {
 
 				requests++
 
-				return new Promise( resolve => {
-
-					grant = resolve
-
-				} )
+				return granted
 
 			}
 
