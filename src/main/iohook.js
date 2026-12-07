@@ -71,6 +71,18 @@ const RIGHT_MOUSE_BUTTON = 2
 // Keep track of registered shortcuts to remove them later
 const registeredShortcuts = []
 
+// Follow Mouse awaits the accessibility prompt before it registers anything,
+// and locking runs unregisterIOHook + followMouse once per crosshair window.
+// With N duplicates and permission not yet granted, all N+1 calls would park
+// on the prompt after every unregister had already run, then all register when
+// the user grants it: N+1 listeners, each moving every window (LAC-10139).
+// Bumping this on every followMouse and every unregister lets a call that
+// resumes after the await see it was superseded and return.
+let followMouseGeneration = 0
+
+// One prompt (and one notification) per lock, however many windows ask.
+let pendingAccessibilityRequest = null
+
 // Set when the keyboard hide key is what put the crosshair away, so unlocking
 // can't leave the user staring at an empty screen hunting for their crosshair.
 let hiddenByKey = false
@@ -131,6 +143,10 @@ const unregisterIOHook = () => {
 	}
 
 	registeredShortcuts.length = 0 // Clear the array
+
+	// Anything still waiting on the accessibility prompt belongs to the
+	// registration that was just torn down.
+	followMouseGeneration++
 
 }
 
@@ -200,16 +216,38 @@ const followMouse = async () => {
 
 	}
 
+	const generation = ++followMouseGeneration
+
 	// Check accessibility permissions before starting
 	if ( !accessibility.checkAccessibilityPermissions() ) {
 
 		log.warn( 'Mouse follow requires accessibility permissions' )
 
-		// Show user-friendly notification instead of crashing
-		accessibility.showAccessibilityDisabledNotification()
+		if ( !pendingAccessibilityRequest ) {
 
-		// Try to request permissions
-		const granted = await accessibility.requestAccessibilityPermissions()
+			// Show user-friendly notification instead of crashing
+			accessibility.showAccessibilityDisabledNotification()
+
+			// Try to request permissions
+			pendingAccessibilityRequest = Promise.resolve( accessibility.requestAccessibilityPermissions() )
+				.finally( () => {
+
+					pendingAccessibilityRequest = null
+
+				} )
+
+		}
+
+		const granted = await pendingAccessibilityRequest
+
+		// A later followMouse or unregisterIOHook ran while we waited; it owns
+		// the listener now.
+		if ( generation !== followMouseGeneration ) {
+
+			return
+
+		}
+
 		if ( !granted ) {
 
 			log.info( 'Mouse follow disabled - accessibility permissions not granted' )

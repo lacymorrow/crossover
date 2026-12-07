@@ -3,6 +3,7 @@ const { closeApp, startApp, wait, delays } = require( './helpers.js' )
 const {
 	MAIN_DIR,
 	RIGHT_MOUSE_BUTTON,
+	UIOHOOK,
 	configure,
 	displays,
 	emit,
@@ -332,6 +333,105 @@ test.describe( 'Crosshair actions reach duplicate crosshairs', () => {
 		expect( offsetsFrom( moved ) ).toEqual( ARRANGED_OFFSETS )
 
 		// Leave Follow Mouse off so this test cannot change what a later one reads.
+		await configure( electronApp, { 'actions.followMouse': [] } )
+
+	} )
+
+	// LAC-10139: locking runs followMouse once per crosshair window. With
+	// permission not yet granted each call used to park on the prompt after
+	// every unregister had already run, so granting it registered N+1 listeners
+	// (each moving every window) and showed N+1 prompts.
+	test( 'Follow Mouse registers one listener when accessibility is granted mid-lock', async () => {
+
+		test.setTimeout( 60_000 )
+
+		await configure( electronApp, {
+			'actions.followMouse': [],
+			'actions.hideOnKey': '',
+			'actions.hideOnMouse': '-1',
+			'actions.resizeOnADS': 'off',
+			'actions.tiltEnable': [],
+		} )
+		expect( await setDuplicateCount( electronApp, 2 ) ).toBe( 2 )
+
+		const counts = await electronApp.evaluate( async ( _electron, { mainDir, uiohookPath } ) => {
+
+			const accessibility = process.mainModule.require( `${mainDir}/accessibility.js` )
+			const preferences = process.mainModule.require( `${mainDir}/preferences.js` ).init()
+			const crossover = process.mainModule.require( `${mainDir}/crossover.js` )
+			const { uIOhook } = process.mainModule.require( uiohookPath )
+
+			const original = {
+				check: accessibility.checkAccessibilityPermissions,
+				request: accessibility.requestAccessibilityPermissions,
+				notify: accessibility.showAccessibilityDisabledNotification,
+			}
+
+			// One grant answers every pending request, as the real prompt does:
+			// the user clicks once and every waiter sees permission.
+			let grant
+			const granted = new Promise( resolve => {
+
+				grant = resolve
+
+			} )
+			let requests = 0
+			let notifications = 0
+			accessibility.checkAccessibilityPermissions = () => false
+			accessibility.requestAccessibilityPermissions = async () => {
+
+				requests++
+
+				return granted
+
+			}
+
+			accessibility.showAccessibilityDisabledNotification = () => {
+
+				notifications++
+
+			}
+
+			try {
+
+				crossover.toggleWindowLock( false )
+				preferences.value( 'actions.followMouse', [ 'followMouse' ] )
+				crossover.toggleWindowLock( true )
+
+				// Every followMouse call is now parked on the prompt.
+				await new Promise( resolve => {
+
+					setTimeout( resolve, 200 )
+
+				} )
+				grant( true )
+				await new Promise( resolve => {
+
+					setTimeout( resolve, 200 )
+
+				} )
+
+				return {
+					mousemove: uIOhook.listenerCount( 'mousemove' ),
+					input: uIOhook.listenerCount( 'input' ),
+					requests,
+					notifications,
+				}
+
+			} finally {
+
+				accessibility.checkAccessibilityPermissions = original.check
+				accessibility.requestAccessibilityPermissions = original.request
+				accessibility.showAccessibilityDisabledNotification = original.notify
+
+			}
+
+		}, { mainDir: MAIN_DIR, uiohookPath: UIOHOOK } )
+
+		// Before the fix: 3, 3, 3, 3.
+		expect( counts ).toEqual( { mousemove: 1, input: 1, requests: 1, notifications: 1 } )
+
+		await stubAccessibility( electronApp )
 		await configure( electronApp, { 'actions.followMouse': [] } )
 
 	} )
