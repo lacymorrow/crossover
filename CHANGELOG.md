@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.4.14] - 2026-12-07
+
+### Fixed
+
+- Follow Mouse moves every crosshair, not just the main one, and duplicates keep their spread around the cursor ([#564](https://github.com/lacymorrow/crossover/issues/564)).
+- On macOS, granting accessibility while the crosshair is locked with duplicates no longer shows the "accessibility disabled" notice once per crosshair or makes Follow Mouse do the same work several times over.
+- No update sound plays for a CrossOver 4 version this install can't update to in place.
+
 ## [3.4.13] - 2026-12-03
 
 ### Fixed
