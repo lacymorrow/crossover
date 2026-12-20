@@ -127,7 +127,7 @@
 	}
 	.layer { position: absolute; inset: 0; border-radius: 12px; transform-style: preserve-3d; }
 	.layer-game { overflow: hidden; box-shadow: 0 30px 60px -20px rgb(0 0 0 / 0.45); }
-	.layer-game svg { width: 100%; height: 100%; }
+	.layer-game svg, .layer-game img { width: 100%; height: 100%; object-fit: cover; display: block; }
 	.layer-overlay {
 		border: 1.5px dashed color-mix(in srgb, var(--text) 55%, transparent);
 		background: color-mix(in srgb, var(--bg) 8%, transparent);
@@ -303,9 +303,7 @@
 
 		<div class="demo">
 			<div class="scene" id="demo-scene">
-				<svg class="scene-art" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="img" aria-label="A game view of misty hills and a watchtower, with no crosshair of its own">
-					<use href="#scene"/>
-				</svg>
+				<img class="scene-art" src="assets/game-shot.jpg" width="1920" height="1080" alt="A first-person arena shooter view with the game's own crosshair removed" style="width:100%;height:100%;object-fit:cover;display:block">
 				<img class="reticle" id="demo-reticle" src="assets/crosshairs/crossdot.png" alt="" width="64" height="64" style="--size:9%">
 				<div class="scene-hud" aria-hidden="true">30 <span>/ 120</span></div>
 			</div>
@@ -358,7 +356,7 @@
 			<div class="layers" id="layers" aria-hidden="true">
 				<div class="layers-stage">
 					<div class="layer layer-game">
-						<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"><use href="#scene"/></svg>
+						<img src="assets/game-shot.jpg" width="1920" height="1080" alt="" loading="lazy">
 					</div>
 					<div class="layer-game-wrap"><span class="layer-game-tag">Your game</span></div>
 					<div class="layer layer-overlay">
@@ -542,6 +540,7 @@
 			<a href="https://github.com/lacymorrow/crossover/blob/main/LICENSE">FSL-1.1-MIT license</a>
 		</nav>
 	</div>
+	<p class="wrap credit" style="font-size:0.75rem;opacity:.7">Gameplay: <a href="https://commons.wikimedia.org/wiki/File:Red_Eclipse_2_Screenshot_-_Edge.png">Red Eclipse</a> by TucanHolmes, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>, cropped and edited.</p>
 	<div class="wrap more" data-more-by-lacy></div>
 </footer>
 <script src="https://www.lacymorrow.com/more.js" defer></script>
